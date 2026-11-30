@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & Local Databases
+.env
+.env.local
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend (for Prompt 02+)
+frontend/node_modules/
+frontend/dist/
+frontend/.next/
+frontend/.vite/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
