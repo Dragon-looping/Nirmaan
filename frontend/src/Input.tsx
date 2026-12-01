@@ -274,7 +274,15 @@ export function Review({ p }: { p: Project }) {
           { specification_id: spec.id },
           progress,
         );
-        update(p.id, { bundle: await api.artifacts(p.id) });
+        progress("Loading generated blueprint…");
+        const [bp, bundle] = await Promise.all([
+          api.getBlueprint(p.id),
+          api.artifacts(p.id),
+        ]);
+        update(p.id, {
+          ...api.blueprintToProjectPatch(bp),
+          bundle,
+        });
       }
       update(p.id, { approved: true, opened: true, status: "ready" });
       nav("/project/" + p.id);

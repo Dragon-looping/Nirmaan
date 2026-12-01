@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Background,
@@ -35,13 +35,20 @@ import {
 import { Brand } from "./Desk";
 import { mermaidSource, type Project, type Service } from "./model";
 import { useDesk } from "./store";
-import { artifacts, message } from "./services/api";
+import {
+  artifacts,
+  blueprintToProjectPatch,
+  getBlueprint,
+  message,
+  saveArchitecture,
+} from "./services/api";
 import { ModuleView, MermaidDiagram } from "./modules";
 export const modules = [
   ["architecture", "Architecture", Workflow],
   ["database", "Database diagram", Database],
-  ["repository", "Repository", FolderTree],
   ["api", "API Contracts", Braces],
+  ["repository", "Repository", FolderTree],
+  ["technology", "Technology Stack", Layers3],
   ["team", "Team Schema", Users],
   ["sprint", "Sprint Planner", Timer],
   ["prompts", "Antigravity Prompt Studio", SquareTerminal],
@@ -88,7 +95,31 @@ export function Workspace({ p }: { p: Project }) {
     [drawer, open] = useState(""),
     [source, setSource] = useState(false),
     [error, fail] = useState(""),
+    [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle"),
     [retry, refresh] = useState(0);
+  const saveTimer = useRef<number | null>(null);
+  function persistNodes(nextNodes: Service[]) {
+    update(p.id, { nodes: nextNodes });
+    if (p.example) return;
+    setSaveState("saving");
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveArchitecture(p.id, nextNodes, p.wires, p.blueprint)
+        .then((bp) => {
+          update(p.id, { blueprint: bp });
+          setSaveState("saved");
+        })
+        .catch((e) => {
+          setSaveState("error");
+          fail(message(e));
+        });
+    }, 350);
+  }
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    };
+  }, []);
   const [portrait, setPortrait] = useState(
     () => window.matchMedia("(max-width: 640px)").matches,
   );
@@ -104,16 +135,29 @@ export function Workspace({ p }: { p: Project }) {
   const node = p.nodes.find((n) => n.id === selected);
   useEffect(() => {
     let active = true;
-    if (!p.example && !p.bundle)
-      artifacts(p.id)
-        .then((bundle) => {
-          if (active) update(p.id, { bundle });
-        })
-        .catch((e) => active && fail(message(e)));
+    if (!p.example && (!p.bundle || !p.blueprint)) {
+      Promise.allSettled([getBlueprint(p.id), artifacts(p.id)]).then(
+        ([bpRes, bundleRes]) => {
+          if (!active) return;
+          const patch: Partial<Project> = {};
+          if (bpRes.status === "fulfilled") {
+            Object.assign(patch, blueprintToProjectPatch(bpRes.value));
+          }
+          if (bundleRes.status === "fulfilled") {
+            patch.bundle = bundleRes.value;
+          }
+          if (Object.keys(patch).length) {
+            update(p.id, patch);
+          } else if (bpRes.status === "rejected") {
+            fail(message(bpRes.reason));
+          }
+        },
+      );
+    }
     return () => {
       active = false;
     };
-  }, [p.id, p.example, !!p.bundle, retry, update]);
+  }, [p.id, p.example, !!p.bundle, !!p.blueprint, retry, update]);
   const section = modules.find(([k]) => k === tab),
     link = (s: string) => "/project/" + p.id + "/" + s;
   return (
@@ -127,7 +171,14 @@ export function Workspace({ p }: { p: Project }) {
         <Link to="/">{p.name}</Link>
         <span className="tag">{p.example ? "Example" : "Project"}</span>
         <span className="save">
-          <Check size={14} /> Saved locally
+          <Check size={14} />{" "}
+          {p.example
+            ? "Saved locally"
+            : saveState === "saving"
+              ? "Saving…"
+              : saveState === "error"
+                ? "Save failed"
+                : "Synced"}
         </span>
         <Link className="secondary compact" to={link("export")}>
           <Download size={15} /> Export
@@ -247,8 +298,8 @@ export function Workspace({ p }: { p: Project }) {
                       }
                       onNodeDragStop={(_, n) => {
                         setDrag(null);
-                        update(p.id, {
-                          nodes: p.nodes.map((v) =>
+                        persistNodes(
+                          p.nodes.map((v) =>
                             v.id === n.id
                               ? {
                                   ...v,
@@ -261,7 +312,7 @@ export function Workspace({ p }: { p: Project }) {
                                 }
                               : v,
                           ),
-                        });
+                        );
                       }}
                       nodesConnectable={false}
                       deleteKeyCode={null}
@@ -347,11 +398,11 @@ export function Workspace({ p }: { p: Project }) {
                 value={node.name}
                 maxLength={80}
                 onChange={(e) =>
-                  update(p.id, {
-                    nodes: p.nodes.map((n) =>
+                  persistNodes(
+                    p.nodes.map((n) =>
                       n.id === node.id ? { ...n, name: e.target.value } : n,
                     ),
-                  })
+                  )
                 }
               />
             </label>
@@ -360,11 +411,11 @@ export function Workspace({ p }: { p: Project }) {
               <input
                 value={node.tech}
                 onChange={(e) =>
-                  update(p.id, {
-                    nodes: p.nodes.map((n) =>
+                  persistNodes(
+                    p.nodes.map((n) =>
                       n.id === node.id ? { ...n, tech: e.target.value } : n,
                     ),
-                  })
+                  )
                 }
               />
             </label>

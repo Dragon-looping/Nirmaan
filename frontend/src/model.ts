@@ -5,8 +5,127 @@ export type Service = {
   kind: "client" | "service" | "storage" | "worker";
   x: number;
   y: number;
+  component_type?: string;
+  description?: string;
+  responsibilities?: string[];
+  dependencies?: string[];
 };
-export type Wire = { from: string; to: string; port: string };
+export type Wire = {
+  id?: string;
+  from: string;
+  to: string;
+  port: string;
+  description?: string;
+};
+export type BlueprintValidationFinding = {
+  severity: string;
+  category: string;
+  message: string;
+  affected_artifact: string;
+  suggested_correction?: string | null;
+};
+export type BlueprintData = {
+  project_id: string;
+  specification_id?: string | null;
+  architecture: {
+    nodes: Array<{
+      id: string;
+      name: string;
+      component_type: string;
+      kind?: "client" | "service" | "storage" | "worker";
+      description: string;
+      technology: string;
+      responsibilities: string[];
+      inputs: string[];
+      outputs: string[];
+      dependencies: string[];
+      x: number;
+      y: number;
+    }>;
+    connections: Array<{
+      id: string;
+      source: string;
+      target: string;
+      relationship_type: string;
+      description: string;
+    }>;
+    rationale?: string | null;
+  };
+  database_schema: {
+    dialect: string;
+    tables: Array<{
+      name: string;
+      description: string;
+      columns: Array<{
+        name: string;
+        data_type: string;
+        primary_key: boolean;
+        nullable: boolean;
+        unique: boolean;
+      }>;
+      foreign_keys: Array<{
+        column: string;
+        references_table: string;
+        references_column: string;
+      }>;
+      indexes: string[];
+    }>;
+    relationships: Array<{
+      source_table: string;
+      source_column: string;
+      target_table: string;
+      target_column: string;
+      cardinality: string;
+    }>;
+  };
+  api_contracts: Array<{
+    id: string;
+    method: string;
+    path: string;
+    summary: string;
+    description: string;
+    auth_required: boolean;
+    path_params: Array<Record<string, unknown>>;
+    query_params: Array<Record<string, unknown>>;
+    request_schema: Record<string, unknown> | null;
+    response_schema: Record<string, unknown>;
+    success_status: number;
+    related_service_id: string;
+  }>;
+  repository: {
+    stack_summary: string;
+    entries: Array<{
+      name: string;
+      path: string;
+      entry_type: "file" | "directory";
+      description: string;
+      related_module: string;
+      responsibility: string;
+      content?: string | null;
+    }>;
+  };
+  technology_stack: {
+    recommendations: Array<{
+      technology: string;
+      category: string;
+      reason: string;
+      alternatives: string[];
+      trade_offs: string;
+      related_component_id: string;
+    }>;
+  };
+  validation?: {
+    status: string;
+    score: number;
+    summary: string;
+    errors: BlueprintValidationFinding[];
+    warnings: BlueprintValidationFinding[];
+    suggestions: BlueprintValidationFinding[];
+    affected_artifacts: string[];
+  } | null;
+  mermaid_architecture: string;
+  mermaid_erd: string;
+};
 export type Brief = {
   problem: string;
   solution: string;
@@ -44,6 +163,7 @@ export type Project = {
   approved: boolean;
   opened: boolean;
   bundle?: Bundle;
+  blueprint?: BlueprintData;
   outputs?: Record<string, unknown>;
 };
 export const emptyBrief = (): Brief => ({

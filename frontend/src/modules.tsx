@@ -259,43 +259,103 @@ export function ModuleView({ p, tab }: { p: Project; tab: string }) {
   if (tab === "database") {
     const er =
       ex?.er ||
+      p.blueprint?.mermaid_erd ||
       p.bundle?.diagrams.find((d) => d.diagram_type === "erd")?.source;
-    content = er ? (
-      <MermaidDiagram source={er} />
+    const schema = p.blueprint?.database_schema;
+    content = er || schema?.tables.length ? (
+      <>
+        {er && <MermaidDiagram source={er} />}
+        {schema && schema.tables.length > 0 && (
+          <section style={{ marginTop: "1.5rem" }}>
+            <h3>
+              {schema.dialect} Tables ({schema.tables.length})
+            </h3>
+            {schema.tables.map((t) => (
+              <article key={t.name} className="ownership">
+                <div>
+                  <h3>{t.name}</h3>
+                  <p>{t.description}</p>
+                  <pre>
+                    {t.columns
+                      .map(
+                        (c) =>
+                          `${c.name}: ${c.data_type}${c.primary_key ? " PK" : ""}${!c.nullable ? " NOT NULL" : ""}${c.unique ? " UNIQUE" : ""}`,
+                      )
+                      .join("\n")}
+                  </pre>
+                  {t.foreign_keys.length > 0 && (
+                    <small>
+                      FK:{" "}
+                      {t.foreign_keys
+                        .map(
+                          (fk) =>
+                            `${fk.column} -> ${fk.references_table}.${fk.references_column}`,
+                        )
+                        .join(", ")}
+                    </small>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+      </>
     ) : (
       <p>No database diagram is available yet.</p>
     );
   }
   if (tab === "repository") {
+    const repoEntries = p.blueprint?.repository.entries.filter(
+      (e) => e.entry_type === "file",
+    );
     const files =
       ex?.files ||
-      Object.fromEntries(
-        (p.bundle?.artifacts || [])
-          .filter((a) => a.artifact_type === "repository")
-          .map((a) => [a.name, a.content]),
-      );
+      (repoEntries && repoEntries.length
+        ? Object.fromEntries(
+            repoEntries.map((e) => [
+              e.path,
+              e.content ||
+                `# ${e.path}\n\nModule: ${e.related_module}\nDescription: ${e.description}\nResponsibility: ${e.responsibility}`,
+            ]),
+          )
+        : Object.fromEntries(
+            (p.bundle?.artifacts || [])
+              .filter((a) => a.artifact_type === "repository")
+              .map((a) => [a.name, a.content]),
+          ));
     const names = Object.keys(files);
     content = names.length ? (
-      <div className="split">
-        <div>
-          <h3>
-            <FolderTree size={15} /> Files
-          </h3>
-          <FileTree
-            paths={names}
-            active={names[index]}
-            select={(path) => choose(names.indexOf(path))}
-          />
+      <>
+        {p.blueprint?.repository.stack_summary && (
+          <p className="muted">Stack: {p.blueprint.repository.stack_summary}</p>
+        )}
+        <div className="split">
+          <div>
+            <h3>
+              <FolderTree size={15} /> Files
+            </h3>
+            <FileTree
+              paths={names}
+              active={names[index]}
+              select={(path) => choose(names.indexOf(path))}
+            />
+          </div>
+          <pre>{files[names[index]]}</pre>
         </div>
-        <pre>{files[names[index]]}</pre>
-      </div>
+      </>
     ) : (
       <p>No repository files generated.</p>
     );
   }
   if (tab === "api") {
-    const contracts = ex?.api || p.bundle?.api_contracts || [],
-      c = contracts[index];
+    const richContracts = p.blueprint?.api_contracts;
+    const contracts =
+      ex?.api ||
+      (richContracts && richContracts.length ? richContracts : null) ||
+      p.bundle?.api_contracts ||
+      [],
+      c = contracts[index],
+      rich = !ex?.api && richContracts?.length ? richContracts[index] : undefined;
     content = c ? (
       <div className="split">
         <div>
@@ -312,6 +372,14 @@ export function ModuleView({ p, tab }: { p: Project; tab: string }) {
         </div>
         <section>
           <h2>{c.summary}</h2>
+          {rich?.description && <p>{rich.description}</p>}
+          {rich && (
+            <p className="muted">
+              Service: <code>{rich.related_service_id}</code> ·{" "}
+              {rich.auth_required ? "Auth required" : "Public"} · HTTP{" "}
+              {rich.success_status}
+            </p>
+          )}
           <h3>Request</h3>
           <pre>
             {JSON.stringify(c.request_schema, null, 2) || "No request body"}
@@ -322,6 +390,32 @@ export function ModuleView({ p, tab }: { p: Project; tab: string }) {
       </div>
     ) : (
       <p>No API contracts generated.</p>
+    );
+  }
+  if (tab === "technology") {
+    const recs = p.blueprint?.technology_stack.recommendations || [];
+    content = recs.length ? (
+      <div>
+        {recs.map((r) => (
+          <article className="ownership" key={r.related_component_id + r.technology}>
+            <div>
+              <h3>
+                {r.technology} <span className="tag">{r.category}</span>
+              </h3>
+              <p>{r.reason}</p>
+              <small>
+                Component: <code>{r.related_component_id}</code> · Trade-offs:{" "}
+                {r.trade_offs}
+                {r.alternatives.length
+                  ? ` · Alternatives: ${r.alternatives.join(", ")}`
+                  : ""}
+              </small>
+            </div>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <p>No technology recommendations generated yet.</p>
     );
   }
   if (tab === "team")
@@ -413,14 +507,39 @@ export function ModuleView({ p, tab }: { p: Project; tab: string }) {
       <p>No prompt pack generated.</p>
     );
   }
-  if (tab === "judge" || tab === "validator")
-    content = (
+  if (tab === "judge" || tab === "validator") {
+    const validation = tab === "validator" ? p.blueprint?.validation : null;
+    content = validation ? (
+      <section>
+        <p>
+          <strong>Status:</strong> {validation.status} · <strong>Score:</strong>{" "}
+          {validation.score}/100
+        </p>
+        <p>{validation.summary}</p>
+        {(validation.errors.length > 0 ||
+          validation.warnings.length > 0 ||
+          validation.suggestions.length > 0) && (
+          <pre>
+            {JSON.stringify(
+              {
+                errors: validation.errors,
+                warnings: validation.warnings,
+                suggestions: validation.suggestions,
+              },
+              null,
+              2,
+            )}
+          </pre>
+        )}
+      </section>
+    ) : (
       <p>
         {tab === "judge"
           ? "Review project readiness against the judging rubric."
           : "Check service definitions and architecture connections."}
       </p>
     );
+  }
   if (tab === "deployment")
     content = ex ? (
       <ol>
