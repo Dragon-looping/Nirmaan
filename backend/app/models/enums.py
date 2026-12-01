@@ -19,9 +19,13 @@ class InputType(str, Enum):
 
 
 class TaskStatus(str, Enum):
+    BACKLOG = "backlog"
+    READY = "ready"
     TODO = "todo"
     IN_PROGRESS = "in_progress"
     BLOCKED = "blocked"
+    REVIEW = "review"
+    COMPLETED = "completed"
     DONE = "done"
 
 

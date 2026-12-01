@@ -3,8 +3,8 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Enum as SAEnum
-from sqlalchemy import ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Enum as SAEnum
+from sqlalchemy import Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -28,6 +28,13 @@ class TeamMember(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     role: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     skills: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    experience_level: Mapped[str] = mapped_column(
+        String(32), default="intermediate", nullable=False
+    )
+    preferred_technologies: Mapped[list[str]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    availability_hours: Mapped[int] = mapped_column(Integer, default=24, nullable=False)
     capacity_hours_per_sprint: Mapped[int] = mapped_column(Integer, default=40, nullable=False)
 
     project: Mapped["Project"] = relationship(back_populates="team_members")
@@ -50,11 +57,13 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         index=True,
     )
     sprint_number: Mapped[int] = mapped_column(Integer, default=1, nullable=False, index=True)
+    task_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    related_component: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[TaskStatus] = mapped_column(
         SAEnum(TaskStatus, native_enum=False, length=24),
-        default=TaskStatus.TODO,
+        default=TaskStatus.BACKLOG,
         nullable=False,
         index=True,
     )
@@ -63,6 +72,13 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         default=TaskPriority.MEDIUM,
         nullable=False,
     )
+    estimated_hours: Mapped[float] = mapped_column(Float, default=2.0, nullable=False)
+    complexity: Mapped[str] = mapped_column(String(24), default="medium", nullable=False)
+    dependencies: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    recommended_tools: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    start_hour: Mapped[float | None] = mapped_column(Float, nullable=True)
+    end_hour: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_critical: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     story_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
 
