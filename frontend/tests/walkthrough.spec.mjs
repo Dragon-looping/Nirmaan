@@ -77,7 +77,7 @@ for (const width of [1440, 390])
         r.url().endsWith("/inputs/pdf"),
       );
       await page.getByRole("button", { name: "Analyze my idea" }).click();
-      expect((await response).status()).toBe(501);
+      expect((await response).status()).toBe(201);
       await expect(page.getByText("incident-brief.pdf")).toBeVisible();
       await page
         .getByRole("link", { name: "Review the Relay example" })

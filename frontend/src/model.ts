@@ -11,7 +11,9 @@ export type Brief = {
   problem: string;
   solution: string;
   users: string[];
+  user_needs?: string[];
   requirements: string[];
+  non_functional_requirements?: string[];
   optional: string[];
   features: string[];
   constraints: string[];
@@ -48,7 +50,9 @@ export const emptyBrief = (): Brief => ({
   problem: "",
   solution: "",
   users: [],
+  user_needs: [],
   requirements: [],
+  non_functional_requirements: [],
   optional: [],
   features: [],
   constraints: [],
