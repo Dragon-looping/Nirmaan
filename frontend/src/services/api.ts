@@ -1,5 +1,13 @@
 import axios from "axios";
-import { emptyBrief, type Brief, type Bundle, type Project } from "../model";
+import {
+  emptyBrief,
+  type BlueprintData,
+  type Brief,
+  type Bundle,
+  type Project,
+  type Service,
+  type Wire,
+} from "../model";
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
   timeout: 45000,
@@ -151,5 +159,82 @@ export const approve = async (p: Project) =>
   ).data;
 export const artifacts = async (id: string) =>
   (await http.get<Bundle>(path(id) + "/artifacts")).data;
+export const getBlueprint = async (id: string) =>
+  (await http.get<BlueprintData>(path(id) + "/blueprint")).data;
+export function blueprintToProjectPatch(bp: BlueprintData): Partial<Project> {
+  const nodes: Service[] = bp.architecture.nodes.map((n) => ({
+    id: n.id,
+    name: n.name,
+    tech: n.technology,
+    kind: n.kind || "service",
+    x: n.x,
+    y: n.y,
+    component_type: n.component_type,
+    description: n.description,
+    responsibilities: n.responsibilities,
+    dependencies: n.dependencies,
+  }));
+  const wires: Wire[] = bp.architecture.connections.map((c) => ({
+    id: c.id,
+    from: c.source,
+    to: c.target,
+    port: c.relationship_type,
+    description: c.description,
+  }));
+  return {
+    nodes,
+    wires,
+    blueprint: bp,
+    opened: true,
+    approved: true,
+    status: "ready",
+  };
+}
+export async function saveArchitecture(
+  id: string,
+  nodes: Service[],
+  wires: Wire[],
+  existing?: BlueprintData,
+) {
+  const existingMap = new Map(
+    existing?.architecture.nodes.map((n) => [n.id, n]) || [],
+  );
+  const payload = {
+    nodes: nodes.map((n) => {
+      const prev = existingMap.get(n.id);
+      return {
+        id: n.id,
+        name: n.name.trim() || prev?.name || n.id,
+        component_type:
+          n.component_type ||
+          prev?.component_type ||
+          (n.kind === "client"
+            ? "frontend"
+            : n.kind === "storage"
+              ? "database"
+              : n.kind === "worker"
+                ? "queue"
+                : "backend"),
+        kind: n.kind,
+        description: n.description || prev?.description || n.name,
+        technology: n.tech.trim() || prev?.technology || "Unknown",
+        responsibilities: n.responsibilities || prev?.responsibilities || [n.name],
+        inputs: prev?.inputs || [],
+        outputs: prev?.outputs || [],
+        dependencies: n.dependencies || prev?.dependencies || [],
+        x: n.x,
+        y: n.y,
+      };
+    }),
+    connections: wires.map((w, idx) => ({
+      id: w.id || `conn_${idx + 1}`,
+      source: w.from,
+      target: w.to,
+      relationship_type: w.port || "HTTPS",
+      description: w.description || `${w.from} -> ${w.to}`,
+    })),
+  };
+  return (await http.put<BlueprintData>(path(id) + "/architecture", payload)).data;
+}
 export const moduleAction = async (id: string, action: string, body: object) =>
   (await http.post<unknown>(path(id) + "/" + action, body)).data;

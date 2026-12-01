@@ -15,6 +15,10 @@ from app.api.deps import (
     DBSession,
 )
 from app.models.execution import GenerationJob
+from app.schemas.blueprint_engine import (
+    ArchitectureUpdateRequest,
+    BlueprintResponse,
+)
 from app.schemas.common import ErrorResponse
 from app.schemas.generation import (
     AnalyzeProjectRequest,
@@ -40,7 +44,12 @@ from app.schemas.project import (
     ProjectSpecificationResponse,
     ProjectSpecificationUpsert,
 )
-from app.services import analysis_service, input_service, specification_service
+from app.services import (
+    analysis_service,
+    blueprint_orchestrator,
+    input_service,
+    specification_service,
+)
 from app.utils.exceptions import NotFoundError, NotImplementedFeatureError
 
 router = APIRouter(tags=["Blueprint & Generation"])
@@ -155,43 +164,105 @@ def upsert_specification(
     "/projects/{project_id}/blueprint",
     response_model=GenerationJobResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+        502: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+        504: {"model": ErrorResponse},
+    },
     summary="Generate project blueprint",
 )
 def generate_blueprint(
     project: CurrentProject,
     payload: BlueprintGenerateRequest,
+    db: DBSession,
+    provider: ConfiguredAIProvider,
 ) -> GenerationJobResponse:
-    """Start asynchronous blueprint, diagram, and API contract generation."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Blueprint generation")
+    """Generate and validate architecture, database schema, API contracts, repo plan, and tech stack."""
+    job = blueprint_orchestrator.generate_blueprint(
+        db=db,
+        project=project,
+        payload=payload,
+        provider=provider,
+    )
+    return GenerationJobResponse.model_validate(job)
+
+
+@router.get(
+    "/projects/{project_id}/blueprint",
+    response_model=BlueprintResponse,
+    responses={404: {"model": ErrorResponse}},
+    summary="Get generated project blueprint",
+)
+def get_blueprint(
+    project: CurrentProject,
+    db: DBSession,
+) -> BlueprintResponse:
+    """Retrieve the complete persisted blueprint for a project."""
+    return blueprint_orchestrator.get_blueprint(db, project)
+
+
+@router.put(
+    "/projects/{project_id}/architecture",
+    response_model=BlueprintResponse,
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
+    summary="Update project architecture graph",
+)
+def update_architecture(
+    project: CurrentProject,
+    payload: ArchitectureUpdateRequest,
+    db: DBSession,
+) -> BlueprintResponse:
+    """Persist edits to the canonical architecture graph and synchronize Mermaid source."""
+    return blueprint_orchestrator.update_architecture_graph(db, project, payload)
 
 
 @router.get(
     "/projects/{project_id}/artifacts",
     response_model=ArtifactBundleResponse,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse}},
     summary="Retrieve generated artifacts",
 )
-def get_artifacts(project: CurrentProject) -> ArtifactBundleResponse:
+def get_artifacts(
+    project: CurrentProject,
+    db: DBSession,
+) -> ArtifactBundleResponse:
     """Retrieve generated artifacts, diagrams, and API contracts for a project."""
-    _ = project
-    raise NotImplementedFeatureError("Artifact retrieval")
+    return blueprint_orchestrator.get_artifacts_bundle(db, project)
+
+
+@router.get(
+    "/projects/{project_id}/validation",
+    response_model=ValidationReportResponse,
+    responses={404: {"model": ErrorResponse}},
+    summary="Get latest architecture validation report",
+)
+def get_validation(
+    project: CurrentProject,
+    db: DBSession,
+) -> ValidationReportResponse:
+    """Retrieve the latest cross-artifact validation report for a project."""
+    report = blueprint_orchestrator.get_latest_validation_report(db, project)
+    return ValidationReportResponse.model_validate(report)
 
 
 @router.post(
     "/projects/{project_id}/validate",
     response_model=ValidationReportResponse,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse}},
     summary="Validate project architecture",
 )
 def validate_architecture(
     project: CurrentProject,
     payload: ValidationRequest,
+    db: DBSession,
 ) -> ValidationReportResponse:
-    """Run architecture and contract consistency checks."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Architecture validation")
+    """Re-run cross-artifact consistency checks on the persisted blueprint."""
+    _ = payload
+    report = blueprint_orchestrator.revalidate_persisted_blueprint(db, project)
+    return ValidationReportResponse.model_validate(report)
 
 
 @router.post(

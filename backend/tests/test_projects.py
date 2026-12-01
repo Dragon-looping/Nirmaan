@@ -67,17 +67,17 @@ def test_unimplemented_contract_endpoints_return_501(client: TestClient) -> None
     create_resp = client.post("/api/v1/projects", json={"name": "Contract Check"})
     project_id = create_resp.json()["id"]
 
-    blueprint_resp = client.post(
-        f"/api/v1/projects/{project_id}/blueprint",
+    evaluate_resp = client.post(
+        f"/api/v1/projects/{project_id}/evaluate",
         json={},
     )
-    assert blueprint_resp.status_code == 501
-    assert blueprint_resp.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    assert evaluate_resp.status_code == 501
+    assert evaluate_resp.json()["error"]["code"] == "NOT_IMPLEMENTED"
 
     # Non-existent project still returns 404 before 501
     missing_id = str(uuid.uuid4())
     missing_resp = client.post(
-        f"/api/v1/projects/{missing_id}/blueprint",
+        f"/api/v1/projects/{missing_id}/evaluate",
         json={},
     )
     assert missing_resp.status_code == 404
@@ -97,7 +97,9 @@ def test_openapi_schema_contains_all_contracts(client: TestClient) -> None:
         "/api/v1/projects/{project_id}/analyze",
         "/api/v1/projects/{project_id}/specification",
         "/api/v1/projects/{project_id}/blueprint",
+        "/api/v1/projects/{project_id}/architecture",
         "/api/v1/projects/{project_id}/artifacts",
+        "/api/v1/projects/{project_id}/validation",
         "/api/v1/projects/{project_id}/validate",
         "/api/v1/projects/{project_id}/repository",
         "/api/v1/projects/{project_id}/prompts",

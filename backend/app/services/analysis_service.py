@@ -101,7 +101,7 @@ def analyze_project(
         non_functional_requirements=result.non_functional_requirements,
         constraints=result.constraints,
         tech_stack=payload.override_stack or project.target_stack or {},
-        spec_payload=result.to_spec_payload(),
+        spec_payload={**result.to_spec_payload(), "approved": False},
     )
     db.add(spec)
     db.flush()

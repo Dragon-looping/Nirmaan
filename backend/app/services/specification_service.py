@@ -27,13 +27,14 @@ def upsert_specification(
     project: Project,
     payload: ProjectSpecificationUpsert,
 ) -> ProjectSpecification:
-    """Update the latest project specification or create version 1 if none exists."""
+    """Update the latest project specification or create version 1, marking it approved."""
     spec = db.scalar(
         select(ProjectSpecification)
         .where(ProjectSpecification.project_id == project.id)
         .order_by(ProjectSpecification.version.desc())
         .limit(1)
     )
+    approved_payload = {**payload.spec_payload, "approved": True}
 
     if spec is None:
         spec = ProjectSpecification(
@@ -45,7 +46,7 @@ def upsert_specification(
             non_functional_requirements=payload.non_functional_requirements,
             constraints=payload.constraints,
             tech_stack=payload.tech_stack,
-            spec_payload=payload.spec_payload,
+            spec_payload=approved_payload,
         )
     else:
         spec.title = payload.title
@@ -54,7 +55,7 @@ def upsert_specification(
         spec.non_functional_requirements = payload.non_functional_requirements
         spec.constraints = payload.constraints
         spec.tech_stack = payload.tech_stack
-        spec.spec_payload = payload.spec_payload
+        spec.spec_payload = approved_payload
 
     project.status = ProjectStatus.SPECIFIED
     db.add(spec)
