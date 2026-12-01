@@ -40,8 +40,10 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_MB: int = 20
 
     AI_PROVIDER: str = "none"
-    AI_MODEL: str = ""
+    AI_MODEL: str = "gemini-2.5-flash"
     AI_API_KEY: str = ""
+    AI_BASE_URL: str = ""
+    AI_TIMEOUT_SECONDS: float = 30.0
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

@@ -61,6 +61,71 @@ class NotImplementedFeatureError(AppException):
         )
 
 
+class InvalidUploadError(AppException):
+    """Raised when an uploaded file fails validation (extension, MIME, empty)."""
+
+    def __init__(self, message: str, details: Any = None) -> None:
+        super().__init__(
+            message=message,
+            code="INVALID_UPLOAD",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            details=details,
+        )
+
+
+class PayloadTooLargeError(AppException):
+    """Raised when an uploaded file exceeds the configured size limit."""
+
+    def __init__(self, max_size_mb: int) -> None:
+        super().__init__(
+            message=f"Uploaded file exceeds the {max_size_mb} MB size limit.",
+            code="PAYLOAD_TOO_LARGE",
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            details={"max_upload_size_mb": max_size_mb},
+        )
+
+
+class UnprocessablePDFError(AppException):
+    """Raised when a PDF cannot be parsed or contains no extractable text."""
+
+    def __init__(self, message: str, code: str = "UNPROCESSABLE_PDF", details: Any = None) -> None:
+        super().__init__(
+            message=message,
+            code=code,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            details=details,
+        )
+
+
+class AIConfigurationError(AppException):
+    """Raised when AI provider credentials or configuration are missing."""
+
+    def __init__(self, message: str, details: Any = None) -> None:
+        super().__init__(
+            message=message,
+            code="AI_CONFIGURATION_ERROR",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            details=details,
+        )
+
+
+class AIProviderError(AppException):
+    """Raised when the upstream AI provider fails, times out, or returns invalid data."""
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int = status.HTTP_502_BAD_GATEWAY,
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="AI_PROVIDER_ERROR",
+            status_code=status_code,
+            details=details,
+        )
+
+
 def _error_payload(
     code: str,
     message: str,
