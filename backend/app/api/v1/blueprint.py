@@ -26,15 +26,9 @@ from app.schemas.generation import (
     BlueprintGenerateRequest,
     DeploymentBlueprintRequest,
     DeploymentBlueprintResponse,
-    ExportRequest,
-    ExportResponse,
     GenerationJobResponse,
     JudgeEvaluateRequest,
     JudgeEvaluationResponse,
-    PromptGenerateRequest,
-    RepositoryGenerateRequest,
-    SprintPlanRequest,
-    SprintPlanResponse,
     ValidationReportResponse,
     ValidationRequest,
 )
@@ -266,53 +260,6 @@ def validate_architecture(
 
 
 @router.post(
-    "/projects/{project_id}/repository",
-    response_model=GenerationJobResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
-    summary="Generate repository scaffold",
-)
-def generate_repository(
-    project: CurrentProject,
-    payload: RepositoryGenerateRequest,
-) -> GenerationJobResponse:
-    """Generate starter repository structure and boilerplate files."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Repository generation")
-
-
-@router.post(
-    "/projects/{project_id}/prompts",
-    response_model=GenerationJobResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
-    summary="Generate coding prompts",
-)
-def generate_prompts(
-    project: CurrentProject,
-    payload: PromptGenerateRequest,
-) -> GenerationJobResponse:
-    """Generate implementation prompts tailored to the project blueprint."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Prompt generation")
-
-
-@router.post(
-    "/projects/{project_id}/sprints",
-    response_model=SprintPlanResponse,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
-    summary="Generate sprint plan",
-)
-def plan_sprints(
-    project: CurrentProject,
-    payload: SprintPlanRequest,
-) -> SprintPlanResponse:
-    """Generate sprint breakdown and task assignments."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Sprint planning")
-
-
-@router.post(
     "/projects/{project_id}/evaluate",
     response_model=JudgeEvaluationResponse,
     responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
@@ -340,22 +287,6 @@ def generate_deployment(
     """Generate deployment topology, CI/CD, and infrastructure recommendations."""
     _ = (project, payload)
     raise NotImplementedFeatureError("Deployment blueprint generation")
-
-
-@router.post(
-    "/projects/{project_id}/export",
-    response_model=ExportResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
-    summary="Export project blueprint bundle",
-)
-def export_project(
-    project: CurrentProject,
-    payload: ExportRequest,
-) -> ExportResponse:
-    """Package project blueprint, diagrams, and artifacts for download."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Project export")
 
 
 @router.get(
