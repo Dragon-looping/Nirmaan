@@ -1,5 +1,15 @@
 """Application service layer."""
 
-from app.services import input_service, project_service
+from app.services import (
+    analysis_service,
+    input_service,
+    project_service,
+    specification_service,
+)
 
-__all__ = ["input_service", "project_service"]
+__all__ = [
+    "analysis_service",
+    "input_service",
+    "project_service",
+    "specification_service",
+]
