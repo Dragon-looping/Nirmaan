@@ -1,1 +1,4 @@
-module.exports = { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: {} } }
+module.exports = {
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  theme: { extend: {} },
+};
