@@ -40,7 +40,14 @@ export function Create() {
         : await api.createProject(d.name, d.idea.slice(0, 5000), config);
       set({ projectId: record.id });
       upsert(api.fromRecord(record));
-      progress(d.mode === "pdf" ? "Uploading PDF…" : "Attaching idea…");
+      if (d.mode === "pdf" && !file) {
+        fail("Select a PDF document to upload.");
+        progress("");
+        return;
+      }
+      progress(
+        d.mode === "pdf" ? "Uploading & extracting PDF…" : "Attaching idea…",
+      );
       const input = await api.attach(
         record.id,
         d.mode === "pdf" ? file! : d.idea,
@@ -52,6 +59,7 @@ export function Create() {
         { input_ids: [input.id] },
         progress,
       );
+      progress("Loading structured specification…");
       const brief = await api.briefFor(record.id);
       update(record.id, { brief, opened: true, status: "specified" });
       set(blankDraft);
@@ -219,8 +227,10 @@ export function Create() {
 const groups: { key: keyof Brief; label: string }[] = [
   { key: "problem", label: "Interpreted problem" },
   { key: "solution", label: "Proposed solution" },
-  { key: "users", label: "Users" },
+  { key: "users", label: "Target users" },
+  { key: "user_needs", label: "User needs" },
   { key: "requirements", label: "Core requirements" },
+  { key: "non_functional_requirements", label: "Non-functional requirements" },
   { key: "optional", label: "Optional scope" },
   { key: "features", label: "Features" },
   { key: "constraints", label: "Constraints" },
@@ -231,13 +241,32 @@ export function Review({ p }: { p: Project }) {
   const update = useDesk((s) => s.update),
     nav = useNavigate(),
     [busy, progress] = useState(""),
-    [error, fail] = useState("");
+    [error, fail] = useState(""),
+    [notice, setNotice] = useState("");
+  async function saveApproval() {
+    progress("Approving analysis…");
+    fail("");
+    setNotice("");
+    try {
+      if (!p.example) {
+        await api.approve(p);
+      }
+      update(p.id, { approved: true, opened: true, status: "specified" });
+      setNotice("Analysis approved and saved.");
+    } catch (e) {
+      fail(api.message(e));
+    } finally {
+      progress("");
+    }
+  }
   async function generate() {
     progress("Approving brief…");
     fail("");
+    setNotice("");
     try {
       if (!p.example) {
         const spec = await api.approve(p);
+        update(p.id, { approved: true, opened: true, status: "specified" });
         progress("Generating blueprint…");
         await api.runJob(
           p.id,
@@ -272,7 +301,9 @@ export function Review({ p }: { p: Project }) {
         </div>
         <fieldset className="review" disabled={!!busy}>
           {groups.map(({ key, label }) => {
-            const value = p.brief[key];
+            const raw = p.brief[key];
+            const isArray = key !== "problem" && key !== "solution";
+            const value = isArray ? (Array.isArray(raw) ? raw : []) : (raw ?? "");
             return (
               <label key={key}>
                 <span>{label}</span>
@@ -285,7 +316,7 @@ export function Review({ p }: { p: Project }) {
                       approved: false,
                       brief: {
                         ...p.brief,
-                        [key]: Array.isArray(value)
+                        [key]: isArray
                           ? e.target.value.split("\n")
                           : e.target.value,
                       },
@@ -297,13 +328,29 @@ export function Review({ p }: { p: Project }) {
           })}
         </fieldset>
         {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
         <div className="actionBar">
           <span>
-            {p.example ? "Example · Saved locally" : "Draft saved locally"}
+            {p.example
+              ? "Example · Saved locally"
+              : p.approved
+                ? "Approved specification saved"
+                : "Draft saved locally"}
           </span>
-          <button className="primary" disabled={!!busy} onClick={generate}>
-            {busy || "Approve & generate blueprint"}
-          </button>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            {!p.example && (
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void saveApproval()}
+              >
+                {busy === "Approving analysis…" ? busy : "Approve analysis"}
+              </button>
+            )}
+            <button className="primary" disabled={!!busy} onClick={generate}>
+              {busy || "Approve & generate blueprint"}
+            </button>
+          </div>
         </div>
       </main>
     </>

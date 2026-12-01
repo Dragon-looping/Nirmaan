@@ -2,13 +2,13 @@ import axios from "axios";
 import { emptyBrief, type Brief, type Bundle, type Project } from "../model";
 export const http = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
-  timeout: 15000,
+  timeout: 45000,
 });
 export function message(e: unknown) {
   return axios.isAxiosError(e)
     ? e.response?.data?.error?.message ||
         (e.response?.status === 501
-          ? "This capability is unavailable in Prompt 01."
+          ? "This capability is not yet implemented on the backend."
           : "Cannot reach the project API. Check the backend connection and retry.")
     : e instanceof Error
       ? e.message
@@ -119,6 +119,7 @@ type Spec = {
   title: string;
   problem_statement: string;
   functional_requirements: string[];
+  non_functional_requirements?: string[];
   constraints: string[];
   spec_payload: Partial<Brief>;
 };
@@ -129,6 +130,11 @@ export async function briefFor(id: string): Promise<Brief> {
     ...data.spec_payload,
     problem: data.problem_statement,
     requirements: data.functional_requirements,
+    non_functional_requirements:
+      data.non_functional_requirements ??
+      data.spec_payload.non_functional_requirements ??
+      [],
+    user_needs: data.spec_payload.user_needs ?? [],
     constraints: data.constraints,
   };
 }
@@ -138,6 +144,7 @@ export const approve = async (p: Project) =>
       title: p.name,
       problem_statement: p.brief.problem,
       functional_requirements: p.brief.requirements,
+      non_functional_requirements: p.brief.non_functional_requirements ?? [],
       constraints: p.brief.constraints,
       spec_payload: p.brief,
     })
