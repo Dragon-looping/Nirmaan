@@ -9,6 +9,13 @@ import {
   GitBranch,
 } from "lucide-react";
 import { exampleDefinitions, snapshot, type Project } from "./model";
+import {
+  PromptStudioModule,
+  RepositoryModule,
+  SprintModule,
+  TaskModule,
+  TeamModule,
+} from "./phase5Modules";
 import { artifacts, message, moduleAction, runJob } from "./services/api";
 import { useDesk } from "./store";
 function exampleData(p: Project) {
@@ -233,6 +240,22 @@ export function ModuleView({ p, tab }: { p: Project; tab: string }) {
         format === "JSON" ? "application/json" : "text/markdown",
       );
     notify("Export downloaded");
+  }
+  if (!p.example) {
+    if (tab === "team") return <TeamModule p={p} />;
+    if (tab === "tasks") return <TaskModule p={p} />;
+    if (tab === "sprint") return <SprintModule p={p} />;
+    if (tab === "prompts") return <PromptStudioModule p={p} />;
+    if (tab === "repository") {
+      return (
+        <RepositoryModule
+          p={p}
+          renderTree={(paths, active, select) => (
+            <FileTree paths={paths} active={active} select={select} />
+          )}
+        />
+      );
+    }
   }
   let content;
   if (tab === "export")

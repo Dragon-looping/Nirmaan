@@ -238,3 +238,224 @@ export async function saveArchitecture(
 }
 export const moduleAction = async (id: string, action: string, body: object) =>
   (await http.post<unknown>(path(id) + "/" + action, body)).data;
+
+// --- Phase 05: Team, Tasks, Sprint Planner, Prompt Studio, Repo Scaffold ---
+export type TeamMemberRecord = {
+  id: string;
+  project_id: string;
+  name: string;
+  role: string;
+  email: string | null;
+  skills: string[];
+  experience_level: string;
+  preferred_technologies: string[];
+  availability_hours: number;
+  capacity_hours_per_sprint: number;
+  assigned_task_count: number;
+  workload_hours: number;
+};
+export type RoleRecommendationRecord = {
+  member_id: string;
+  member_name: string;
+  recommended_role: string;
+  matched_skills: string[];
+  responsibilities: string[];
+  assigned_components: string[];
+  expected_workload_hours: number;
+  skill_gaps: string[];
+  why_selected: string;
+};
+export type RoleAllocationRecord = {
+  project_id: string;
+  recommendations: RoleRecommendationRecord[];
+  unassigned_components: string[];
+  summary: string;
+};
+export type TaskRecord = {
+  id: string;
+  project_id: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  task_key: string | null;
+  title: string;
+  description: string | null;
+  related_component: string | null;
+  status: string;
+  priority: string;
+  estimated_hours: number;
+  complexity: string;
+  dependencies: string[];
+  recommended_tools: string[];
+  start_hour: number | null;
+  end_hour: number | null;
+  is_critical: boolean;
+  acceptance_criteria: string[];
+};
+export type SprintSlotRecord = {
+  task_id: string;
+  task_key: string;
+  title: string;
+  assignee_id: string | null;
+  assignee_name: string;
+  related_component: string | null;
+  start_hour: number;
+  end_hour: number;
+  duration_hours: number;
+  dependencies: string[];
+  is_critical: boolean;
+  status: string;
+};
+export type SprintScheduleRecord = {
+  project_id: string;
+  duration_hours: number;
+  start_time: string;
+  buffer_hours: number;
+  total_scheduled_hours: number;
+  critical_path_hours: number;
+  critical_path_task_keys: string[];
+  slots: SprintSlotRecord[];
+  milestones: Array<{
+    name: string;
+    start_hour: number;
+    end_hour: number;
+    kind: string;
+    description: string;
+  }>;
+  risks: string[];
+  bottlenecks: string[];
+};
+export type PromptItemRecord = {
+  id: string;
+  category: string;
+  title: string;
+  developer_role: string;
+  related_components: string[];
+  related_task_id: string | null;
+  expected_files: string[];
+  content: string;
+  updated_at?: string | null;
+};
+export type ScaffoldFileRecord = {
+  path: string;
+  language: string;
+  description: string;
+  related_module: string;
+  size_bytes: number;
+  content: string;
+};
+export type ScaffoldResponseRecord = {
+  project_id: string;
+  stack_summary: string;
+  file_count: number;
+  total_bytes: number;
+  files: ScaffoldFileRecord[];
+};
+
+export const listTeam = async (id: string) =>
+  (await http.get<TeamMemberRecord[]>(path(id) + "/team")).data;
+export const addTeamMember = async (
+  id: string,
+  body: {
+    name: string;
+    role: string;
+    skills: string[];
+    experience_level: string;
+    preferred_technologies: string[];
+    availability_hours: number;
+  },
+) => (await http.post<TeamMemberRecord>(path(id) + "/team", body)).data;
+export const updateTeamMember = async (
+  id: string,
+  memberId: string,
+  body: Partial<TeamMemberRecord>,
+) =>
+  (await http.patch<TeamMemberRecord>(path(id) + "/team/" + memberId, body))
+    .data;
+export const deleteTeamMember = (id: string, memberId: string) =>
+  http.delete(path(id) + "/team/" + memberId);
+export const allocateTeam = async (id: string) =>
+  (await http.post<RoleAllocationRecord>(path(id) + "/team/allocate")).data;
+export const getTeamAllocation = async (id: string) =>
+  (await http.get<RoleAllocationRecord>(path(id) + "/team/allocation")).data;
+
+export const listTasks = async (id: string) =>
+  (await http.get<TaskRecord[]>(path(id) + "/tasks")).data;
+export const generateTasks = async (id: string, auto_assign = true) =>
+  (
+    await http.post<TaskRecord[]>(path(id) + "/tasks/generate", {
+      regenerate: true,
+      auto_assign,
+    })
+  ).data;
+export const createTask = async (
+  id: string,
+  body: {
+    title: string;
+    description?: string;
+    priority?: string;
+    estimated_hours?: number;
+    related_component?: string;
+  },
+) => (await http.post<TaskRecord>(path(id) + "/tasks", body)).data;
+export const updateTask = async (
+  id: string,
+  taskId: string,
+  body: Record<string, unknown>,
+) => (await http.patch<TaskRecord>(path(id) + "/tasks/" + taskId, body)).data;
+export const deleteTask = (id: string, taskId: string) =>
+  http.delete(path(id) + "/tasks/" + taskId);
+
+export const getSprints = async (id: string) =>
+  (await http.get<SprintScheduleRecord>(path(id) + "/sprints")).data;
+export const generateSprints = async (
+  id: string,
+  body: { duration_hours: number; start_time: string; buffer_percent: number },
+) => (await http.post<SprintScheduleRecord>(path(id) + "/sprints", body)).data;
+export const updateSprints = async (
+  id: string,
+  slots: Array<{
+    task_id: string;
+    start_hour: number;
+    end_hour: number;
+    assignee_id: string | null;
+  }>,
+) =>
+  (await http.put<SprintScheduleRecord>(path(id) + "/sprints", { slots })).data;
+
+export const listPrompts = async (id: string) =>
+  (
+    await http.get<{ project_id: string; prompts: PromptItemRecord[] }>(
+      path(id) + "/prompts",
+    )
+  ).data.prompts;
+export const generatePrompts = async (id: string, taskId?: string) =>
+  (
+    await http.post<{ project_id: string; prompts: PromptItemRecord[] }>(
+      path(id) + "/prompts",
+      null,
+      { params: taskId ? { task_id: taskId } : undefined },
+    )
+  ).data.prompts;
+export const updatePrompt = async (
+  id: string,
+  promptId: string,
+  body: { title?: string; content: string },
+) =>
+  (
+    await http.put<PromptItemRecord>(
+      path(id) + "/prompts/" + encodeURIComponent(promptId),
+      body,
+    )
+  ).data;
+export const downloadPromptsMarkdown = async (id: string) =>
+  (await http.get<Blob>(path(id) + "/prompts/export", { responseType: "blob" }))
+    .data;
+
+export const generateScaffold = async (id: string) =>
+  (await http.post<ScaffoldResponseRecord>(path(id) + "/repository", {})).data;
+export const downloadScaffoldZip = async (id: string) =>
+  (
+    await http.get<Blob>(path(id) + "/repository/zip", {
+      responseType: "blob",
+    })
+  ).data;
