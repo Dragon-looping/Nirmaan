@@ -8,7 +8,12 @@ import uuid
 
 from fastapi import APIRouter, File, UploadFile, status
 
-from app.api.deps import CurrentProject, DBSession
+from app.api.deps import (
+    AppSettings,
+    ConfiguredAIProvider,
+    CurrentProject,
+    DBSession,
+)
 from app.models.execution import GenerationJob
 from app.schemas.common import ErrorResponse
 from app.schemas.generation import (
@@ -35,6 +40,7 @@ from app.schemas.project import (
     ProjectSpecificationResponse,
     ProjectSpecificationUpsert,
 )
+from app.services import analysis_service, input_service, specification_service
 from app.utils.exceptions import NotFoundError, NotImplementedFeatureError
 
 router = APIRouter(tags=["Blueprint & Generation"])
@@ -44,75 +50,105 @@ router = APIRouter(tags=["Blueprint & Generation"])
     "/projects/{project_id}/inputs/text",
     response_model=ProjectInputResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}},
     summary="Attach text input to a project",
 )
 def create_text_input(
     project: CurrentProject,
     payload: ProjectInputTextCreate,
+    db: DBSession,
 ) -> ProjectInputResponse:
     """Attach raw text requirements to a project."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Text input ingestion")
+    record = input_service.create_text_input(db, project, payload)
+    return ProjectInputResponse.model_validate(record)
 
 
 @router.post(
     "/projects/{project_id}/inputs/pdf",
     response_model=ProjectInputResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        413: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+    },
     summary="Upload PDF input for a project",
 )
-def upload_pdf_input(
+async def upload_pdf_input(
     project: CurrentProject,
+    db: DBSession,
+    settings: AppSettings,
     file: UploadFile = File(...),
 ) -> ProjectInputResponse:
-    """Upload a PDF document for requirement extraction."""
-    _ = (project, file)
-    raise NotImplementedFeatureError("PDF input ingestion")
+    """Upload a PDF document for validation and text extraction."""
+    record = await input_service.ingest_pdf_input(
+        db=db,
+        project=project,
+        file=file,
+        max_upload_size_mb=settings.MAX_UPLOAD_SIZE_MB,
+    )
+    return ProjectInputResponse.model_validate(record)
 
 
 @router.post(
     "/projects/{project_id}/analyze",
     response_model=GenerationJobResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        502: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+        504: {"model": ErrorResponse},
+    },
     summary="Analyze project inputs",
 )
 def analyze_project(
     project: CurrentProject,
     payload: AnalyzeProjectRequest,
+    db: DBSession,
+    provider: ConfiguredAIProvider,
 ) -> GenerationJobResponse:
-    """Start an AI analysis job for the project's inputs."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Project analysis")
+    """Run AI analysis on the project's inputs and persist a structured specification."""
+    job = analysis_service.analyze_project(
+        db=db,
+        project=project,
+        payload=payload,
+        provider=provider,
+    )
+    return GenerationJobResponse.model_validate(job)
 
 
 @router.get(
     "/projects/{project_id}/specification",
     response_model=ProjectSpecificationResponse,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse}},
     summary="Get project specification",
 )
-def get_specification(project: CurrentProject) -> ProjectSpecificationResponse:
+def get_specification(
+    project: CurrentProject,
+    db: DBSession,
+) -> ProjectSpecificationResponse:
     """Retrieve the latest structured specification for a project."""
-    _ = project
-    raise NotImplementedFeatureError("Project specification retrieval")
+    spec = specification_service.get_latest_specification(db, project)
+    return ProjectSpecificationResponse.model_validate(spec)
 
 
 @router.put(
     "/projects/{project_id}/specification",
     response_model=ProjectSpecificationResponse,
-    responses={404: {"model": ErrorResponse}, 501: {"model": ErrorResponse}},
+    responses={404: {"model": ErrorResponse}},
     summary="Create or update project specification",
 )
 def upsert_specification(
     project: CurrentProject,
     payload: ProjectSpecificationUpsert,
+    db: DBSession,
 ) -> ProjectSpecificationResponse:
     """Create or update the structured specification for a project."""
-    _ = (project, payload)
-    raise NotImplementedFeatureError("Project specification management")
+    spec = specification_service.upsert_specification(db, project, payload)
+    return ProjectSpecificationResponse.model_validate(spec)
 
 
 @router.post(
